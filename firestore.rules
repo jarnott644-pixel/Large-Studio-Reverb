@@ -1,0 +1,88 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default Deny All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened Global Primitive Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // User Profile Validation Helper
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['userId', 'email', 'role']) &&
+        data.keys().hasOnly(['userId', 'email', 'displayName', 'photoURL', 'role', 'createdAt', 'updatedAt']) &&
+        data.userId is string && data.userId == request.auth.uid &&
+        data.email is string && data.email.size() <= 256 &&
+        data.role in ['operator', 'researcher', 'executive', 'admin'] &&
+        (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 128)) &&
+        (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 1024));
+    }
+
+    // Simulation Scenario Validation Helper
+    function isValidSimulation(data) {
+      return data.keys().hasAll(['id', 'userId', 'scenarioName', 'capacityMw', 'gpuCount', 'pue']) &&
+        data.keys().hasOnly(['id', 'userId', 'scenarioName', 'capacityMw', 'gpuCount', 'coolingType', 'pue', 'projectedRoi5yr', 'carbonOffsetTons', 'savedAt']) &&
+        data.userId is string && data.userId == request.auth.uid &&
+        data.scenarioName is string && data.scenarioName.size() > 0 && data.scenarioName.size() <= 100 &&
+        data.capacityMw is number && data.capacityMw >= 0 && data.capacityMw <= 10000 &&
+        data.gpuCount is number && data.gpuCount >= 0 && data.gpuCount <= 1000000 &&
+        data.pue is number && data.pue >= 1.0 && data.pue <= 3.0 &&
+        (!('coolingType' in data) || data.coolingType in ['immersion', 'direct_to_chip', 'air_cooling']);
+    }
+
+    // Bio Compute Job Validation Helper
+    function isValidBioJob(data) {
+      return data.keys().hasAll(['jobId', 'userId', 'jobType', 'targetIdentifier', 'status']) &&
+        data.keys().hasOnly(['jobId', 'userId', 'jobType', 'targetIdentifier', 'parameters', 'status', 'estimatedCostCad', 'createdAt']) &&
+        data.userId is string && data.userId == request.auth.uid &&
+        data.jobId is string && data.jobId.size() <= 128 &&
+        data.jobType in ['alphafold_prediction', 'pdb_structure', 'pubchem_compound', 'pubmed_literature', 'genomics_variant'] &&
+        data.targetIdentifier is string && data.targetIdentifier.size() > 0 && data.targetIdentifier.size() <= 128 &&
+        data.status in ['QUEUED', 'COMPUTING', 'COMPLETED', 'FAILED'] &&
+        (!('parameters' in data) || (data.parameters is string && data.parameters.size() <= 2048));
+    }
+
+    // Collection: /users/{userId}
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(userId) && isValidUserProfile(request.resource.data);
+      allow update: if isOwner(userId) && isValidId(userId) && isValidUserProfile(request.resource.data) &&
+        request.resource.data.userId == resource.data.userId;
+      allow delete: if false; // User accounts are preserved for audit
+    }
+
+    // Collection: /simulations/{simulationId}
+    match /simulations/{simulationId} {
+      allow get: if isSignedIn() && isValidId(simulationId) && resource.data.userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(simulationId) && isValidSimulation(request.resource.data);
+      allow update: if isSignedIn() && isValidId(simulationId) && isValidSimulation(request.resource.data) &&
+        request.resource.data.userId == resource.data.userId;
+      allow delete: if isSignedIn() && isValidId(simulationId) && resource.data.userId == request.auth.uid;
+    }
+
+    // Collection: /bio_jobs/{jobId}
+    match /bio_jobs/{jobId} {
+      allow get: if isSignedIn() && isValidId(jobId) && resource.data.userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(jobId) && isValidBioJob(request.resource.data);
+      allow update: if isSignedIn() && isValidId(jobId) && isValidBioJob(request.resource.data) &&
+        request.resource.data.userId == resource.data.userId;
+      allow delete: if isSignedIn() && isValidId(jobId) && resource.data.userId == request.auth.uid;
+    }
+  }
+}

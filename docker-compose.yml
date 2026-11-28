@@ -1,0 +1,46 @@
+version: '3.8'
+
+services:
+  aether-orchestrator:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: aether_orchestrator_node
+    restart: always
+    ports:
+      - "8000:8000"
+    environment:
+      - ENVIRONMENT=production
+      - REDIS_HOST=aether-redis
+      - REDIS_PORT=6379
+      - LOG_LEVEL=INFO
+    depends_on:
+      aether-redis:
+        condition: service_healthy
+    networks:
+      - aether-mesh
+
+  aether-redis:
+    image: redis:7.2-alpine
+    container_name: aether_redis_node
+    restart: always
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - aether-mesh
+
+networks:
+  aether-mesh:
+    driver: bridge
+
+volumes:
+  redis_data:
+    driver: local

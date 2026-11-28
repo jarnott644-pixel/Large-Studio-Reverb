@@ -1,0 +1,146 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile and credentials for authenticated sovereign compute operators.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Authentication User ID."
+        },
+        "email": {
+          "type": "string",
+          "description": "User email address."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name or operator callsign."
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Avatar URL."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["operator", "researcher", "executive", "admin"],
+          "description": "Security role within the sovereign platform."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO timestamp of account creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO timestamp of last profile update."
+        }
+      },
+      "required": ["userId", "email", "role"]
+    },
+    "SimulationScenario": {
+      "title": "SimulationScenario",
+      "description": "Saved 5-year hardware ROI, carbon offset, and thermodynamic cluster simulation configurations.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique scenario ID."
+        },
+        "userId": {
+          "type": "string",
+          "description": "UID of the operator who saved the simulation."
+        },
+        "scenarioName": {
+          "type": "string",
+          "description": "Name given to the simulation run."
+        },
+        "capacityMw": {
+          "type": "number",
+          "description": "Facility IT load capacity in Megawatts."
+        },
+        "gpuCount": {
+          "type": "number",
+          "description": "Number of accelerated compute cards."
+        },
+        "coolingType": {
+          "type": "string",
+          "enum": ["immersion", "direct_to_chip", "air_cooling"],
+          "description": "Cooling architecture selected."
+        },
+        "pue": {
+          "type": "number",
+          "description": "Simulated Power Usage Effectiveness."
+        },
+        "projectedRoi5yr": {
+          "type": "number",
+          "description": "Projected 5-year ROI percentage."
+        },
+        "carbonOffsetTons": {
+          "type": "number",
+          "description": "Annual carbon emissions avoided in metric tons."
+        },
+        "savedAt": {
+          "type": "string",
+          "description": "Timestamp when scenario was saved."
+        }
+      },
+      "required": ["id", "userId", "scenarioName", "capacityMw", "gpuCount", "pue"]
+    },
+    "BioComputeJob": {
+      "title": "BioComputeJob",
+      "description": "Bioinformatics and molecular structure prediction compute job records.",
+      "type": "object",
+      "properties": {
+        "jobId": {
+          "type": "string",
+          "description": "Unique job dispatch identifier."
+        },
+        "userId": {
+          "type": "string",
+          "description": "UID of the researcher who initiated the job."
+        },
+        "jobType": {
+          "type": "string",
+          "enum": ["alphafold_prediction", "pdb_structure", "pubchem_compound", "pubmed_literature", "genomics_variant"],
+          "description": "Category of bioscience analysis."
+        },
+        "targetIdentifier": {
+          "type": "string",
+          "description": "Target ID such as UniProt accession, PDB ID, or PubChem CID."
+        },
+        "parameters": {
+          "type": "string",
+          "description": "Serialized parameters or description of the analysis."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["QUEUED", "COMPUTING", "COMPLETED", "FAILED"],
+          "description": "Current processing status in the compute queue."
+        },
+        "estimatedCostCad": {
+          "type": "number",
+          "description": "Cost in CAD allocated from sovereign compute quota."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp of job creation."
+        }
+      },
+      "required": ["jobId", "userId", "jobType", "targetIdentifier", "status"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Individual operator user profiles."
+    },
+    "/simulations/{simulationId}": {
+      "schema": "SimulationScenario",
+      "description": "Saved compute simulator scenarios and financial ROI models."
+    },
+    "/bio_jobs/{jobId}": {
+      "schema": "BioComputeJob",
+      "description": "Scientific and molecular biology compute jobs dispatched to the AETHER GPU swarm."
+    }
+  }
+}
